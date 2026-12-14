@@ -4,15 +4,16 @@ export TRAJEKT_HOME="$HOME/trajekt"
 export TRAJEKT_OPS_RO_PROFILE=trajekt-web-infra   # read-only tier (status/logs/diff)
 export WORKER_SECRET_PROFILE=trajekt-web-infra    # secret verify/get/set (already the default)
 
-alias traj='cd ~/trajekt'
-alias web='cd ~/trajekt/TrajektWeb'
-alias vision='cd ~/trajekt/TrajektVision'
-alias infra='cd ~/trajekt/TrajektInfrastructure'
-alias tds='cd ~/trajekt/TrajektDataScience'
-alias core='cd ~/trajekt/TrajektCore'
-alias arc='cd ~/trajekt/ArcMachine'
-alias bull='cd ~/trajekt/bullpen'
-alias cont='cd ~/trajekt/TrajektContracts'
+# Projects: each is a cd alias and a `dev` target (`proj` is in aliases.zsh).
+proj traj   ~/trajekt
+proj web    ~/trajekt/TrajektWeb
+proj vision ~/trajekt/TrajektVision
+proj infra  ~/trajekt/TrajektInfrastructure
+proj tds    ~/trajekt/TrajektDataScience
+proj core   ~/trajekt/TrajektCore
+proj arc    ~/trajekt/ArcMachine
+proj bull   ~/trajekt/bullpen
+proj cont   ~/trajekt/TrajektContracts
 alias arcup='source ./arc-py3.12/bin/activate && source ./mocks.env && sudo ./start_mock.bash MartinSandbox'
 
 # Team shell helpers, once TrajektWeb is cloned on this machine.

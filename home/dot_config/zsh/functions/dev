@@ -1,0 +1,143 @@
+# dev [--code|--no-code] [project|dir] [branch] — open a Rex workspace for a
+# project: a "Claude" tab (Claude Code | terminal) and a "Review" tab
+# (lazygit | yazi).
+#
+#   dev                  current directory
+#   dev web              a project registered with `proj` (aliases.zsh, work/*.zsh)
+#   dev web my-feature   a git worktree for branch my-feature, created if needed,
+#                        at ~/trajekt/TrajektWeb.worktrees/my-feature
+#   dev --code web       also open VS Code, and from then on have VS Code follow
+#                        whenever Rex switches to this session (see dev-follow)
+#   dev --no-code web    stop VS Code following this session
+#
+# Rex is the source of truth: running dev again for the same project/branch
+# switches to its session instead of making a new one. Remove a worktree with
+# `dev-done`.
+#
+# Windows are arranged by dev-layout: at a wide monitor VS Code takes the left
+# third and Rex the right two thirds; on the laptop alone Rex fills the screen
+# with VS Code behind it. In the Claude tab the terminal is on the left and
+# Claude on the right; DEV_CLAUDE_RATIO (default 65) is Claude's share.
+# `dev-auto layout off` stops dev (and display changes) moving windows.
+emulate -L zsh
+setopt err_return pipe_fail
+
+local code_flag=   # empty = leave as it was, 1 = follow, 0 = don't follow
+while [[ $1 == --* ]]; do
+  case $1 in
+    --code)    code_flag=1 ;;
+    --no-code) code_flag=0 ;;
+    --help)
+      print "usage: dev [--code|--no-code] [project|dir] [branch]"
+      print "projects: ${(j:, :)${(ok)proj_dirs}}"
+      return 0 ;;
+    *) print -u2 "dev: unknown option $1"; return 1 ;;
+  esac
+  shift
+done
+
+local name=$1 branch=$2 dir label
+local rex=${commands[rex]:-"/Applications/Rex.app/Contents/Helpers/Rex Server.rex/Contents/MacOS/rex"}
+[[ -x $rex ]] || { print -u2 "dev: Rex CLI not found; install Rex first"; return 1; }
+local state=${XDG_STATE_HOME:-$HOME/.local/state}/dev/sessions
+local auto_layout=1; [[ -e ${state:h}/disabled-layout ]] && auto_layout=0
+
+# 1. Resolve the project directory.
+if [[ -z $name || $name == . ]]; then
+  dir=$PWD
+elif [[ -n ${proj_dirs[$name]} ]]; then
+  dir=${proj_dirs[$name]}
+elif [[ -d $name ]]; then
+  dir=${name:A}
+else
+  print -u2 "dev: unknown project '$name' (known: ${(j:, :)${(ok)proj_dirs}})"
+  return 1
+fi
+[[ -d $dir ]] || { print -u2 "dev: $dir doesn't exist"; return 1; }
+# Session label: the project's alias when it has one, else the folder name.
+label=${(k)proj_dirs[(Re)$dir]}; [[ -n $label ]] || label=${dir:t}
+
+# 2. With a branch, switch to (or create) its worktree.
+if [[ -n $branch ]]; then
+  local repo
+  repo=$(git -C $dir rev-parse --show-toplevel 2>/dev/null) ||
+    { print -u2 "dev: $dir isn't a git repository"; return 1; }
+  # If we were handed a worktree, hang new worktrees off the main checkout.
+  repo=${$(git -C $repo rev-parse --path-format=absolute --git-common-dir):h}
+
+  local existing
+  existing=$(git -C $repo worktree list --porcelain |
+    awk -v b="refs/heads/$branch" '/^worktree /{w=substr($0,10)} $0=="branch " b {print w; exit}')
+  if [[ -n $existing ]]; then
+    dir=$existing
+  else
+    dir="$repo.worktrees/${branch//\//-}"
+    print "dev: creating worktree $dir"
+    if git -C $repo show-ref --verify --quiet "refs/heads/$branch"; then
+      git -C $repo worktree add $dir $branch
+    else
+      git -C $repo fetch --quiet origin 2>/dev/null || true
+      if git -C $repo show-ref --verify --quiet "refs/remotes/origin/$branch"; then
+        git -C $repo worktree add --track -b $branch $dir "origin/$branch"
+      else
+        # New branch: start it from the remote default branch, else from HEAD.
+        local base
+        base=$(git -C $repo symbolic-ref --quiet --short refs/remotes/origin/HEAD 2>/dev/null) || base=HEAD
+        git -C $repo worktree add --no-track -b $branch $dir $base
+      fi
+    fi
+  fi
+  label="$label/$branch"
+fi
+
+# Start a program from a shell in a pane, so quitting it leaves a prompt to
+# restart it from (`claude -c` resumes the last conversation).
+_dev_start() { $rex send -s $1 -b $2 $3 && $rex send-key -s $1 -b $2 enter; }
+
+# 3. Find or create the Rex session and its Claude tab.
+local session
+session=$($rex ls --json | jq -r --arg l $label '.sessions[] | select(.label == $l) | .session_id' | head -1)
+if [[ -z $session ]]; then
+  local created claude_block
+  created=$($rex new $label -c $dir --window Claude --json) || return 1
+  session=$(jq -er '.session_id' <<<$created)
+  claude_block=$(jq -er '.initial_windows[0].block_ids[0]' <<<$created)
+  $rex split -s $session -b $claude_block --split=left \
+    --ratio $(( 100 - ${DEV_CLAUDE_RATIO:-65} )) -c $dir --focus=false --json >/dev/null
+  _dev_start $session $claude_block claude
+fi
+
+# 4. The Review tab: lazygit for changes, yazi for browsing. Added to sessions
+#    that don't have one yet, behind the Claude tab.
+if ! $rex session inspect $session --json | jq -e '.windows[] | select(.label == "Review")' >/dev/null; then
+  local review git_block files_block
+  review=$($rex window new Review -s $session -c $dir --focus=false --json)
+  git_block=$(jq -er '.block_ids[0]' <<<$review)
+  files_block=$($rex split -s $session -b $git_block --split=right --ratio 40 -c $dir \
+    --focus=false --json | jq -er '.block_ids[0]')
+  [[ -d $dir/.git || -f $dir/.git ]] && _dev_start $session $git_block lazygit
+  _dev_start $session $files_block yazi
+fi
+
+# 5. Remember the session for dev-follow: its folder, and whether VS Code follows.
+mkdir -p $state
+local sfile=$state/${session#session:} follow=0
+[[ -r $sfile ]] && follow=$(sed -n 2p $sfile)
+[[ -n $code_flag ]] && follow=$code_flag
+print -l -- $dir ${follow:-0} >| $sfile
+print -- $session >| ${state:h}/current   # for dev-layout: whose VS Code goes on top
+
+# 6. VS Code first (when following), then Rex, so Rex ends up in front.
+if (( follow )); then
+  command code $dir
+  (( auto_layout )) && dev-layout --place Code
+fi
+local client
+client=$($rex client ls --json |
+  jq -r '[.clients[] | select(.info.kind == "app" and .info.platform == "macos")][0].client_id // empty')
+if [[ -z $client ]] || ! $rex -C $client do session.select session_id=$session >/dev/null 2>&1; then
+  print -u2 "dev: couldn't switch Rex to '$label'; pick it in Rex's sidebar (or turn on Remote Control in Rex settings)"
+fi
+open -a Rex
+(( auto_layout )) && dev-layout --place Rex
+print "dev: $label → $dir$( (( follow )) && print "  (VS Code follows)")"

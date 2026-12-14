@@ -1,0 +1,120 @@
+#!/bin/zsh
+# dev-layout — arrange Rex and VS Code for where you're working.
+#
+#   dev-layout                 arrange everything for the detected setup
+#   dev-layout desk|laptop     ...for that setup, whatever is plugged in
+#   dev-layout --mode          print the detected setup
+#   dev-layout --screens       print the screens (used by dev-follow)
+#   dev-layout --place APP     arrange APP's front window only (Rex or Code;
+#                              used by dev)
+#
+# Setups:
+#   desk    a wide monitor is connected: VS Code takes the left third, Rex the
+#           right two thirds, both on the widest screen.
+#   laptop  no wide monitor: Rex fills the screen, VS Code fills it behind Rex.
+# A monitor counts as wide from DEV_DESK_MIN_WIDTH points (default 2000).
+#
+# "Everything" is the Rex window plus the VS Code window of each open Rex
+# session that `dev --code` set up. dev-follow runs this on its own whenever a
+# display is connected or disconnected.
+#
+# Windows are moved with Rectangle's URL actions, and screens and windows are
+# read with CoreGraphics, so no extra macOS permissions are needed.
+emulate -L zsh
+
+local rex=${commands[rex]:-"/Applications/Rex.app/Contents/Helpers/Rex Server.rex/Contents/MacOS/rex"}
+local code=${commands[code]:-/opt/homebrew/bin/code}
+local jq=${commands[jq]:-/usr/bin/jq}
+local state=${XDG_STATE_HOME:-$HOME/.local/state}/dev
+
+# screens: one line per screen, "x y width height", top-left origin.
+# window APP: the index (from 0) of the screen holding APP's front window's
+# centre, or -1.
+_query() {
+  osascript -l JavaScript - "$@" <<'JS'
+ObjC.import('AppKit'); ObjC.import('CoreGraphics');
+function run(argv) {
+  const scr = $.NSScreen.screens, mainH = scr.objectAtIndex(0).frame.size.height, S = [];
+  for (let i = 0; i < scr.count; i++) {
+    const f = scr.objectAtIndex(i).frame;
+    S.push({x: f.origin.x, y: mainH - f.origin.y - f.size.height, w: f.size.width, h: f.size.height});
+  }
+  if (argv[0] === 'screens') return S.map(s => [s.x, s.y, s.w, s.h].join(' ')).join('\n');
+  const wins = ObjC.deepUnwrap(ObjC.castRefToObject($.CGWindowListCopyWindowInfo(
+    $.kCGWindowListOptionOnScreenOnly | $.kCGWindowListExcludeDesktopElements, 0)));
+  const w = wins.find(w => w.kCGWindowLayer === 0 && w.kCGWindowOwnerName === argv[1]);
+  if (!w) return -1;
+  const b = w.kCGWindowBounds, cx = b.X + b.Width / 2, cy = b.Y + b.Height / 2;
+  return S.findIndex(s => cx >= s.x && cx < s.x + s.w && cy >= s.y && cy < s.y + s.h);
+}
+JS
+}
+
+# Index of the widest screen, and the setup it implies.
+local -a screens; screens=(${(f)"$(_query screens)"})
+local wide=0 i
+for i in {1..$#screens}; do
+  (( ${${=screens[i]}[3]} > ${${=screens[wide+1]}[3]} )) && wide=$(( i - 1 ))
+done
+local mode=laptop
+(( ${${=screens[wide+1]}[3]} >= ${DEV_DESK_MIN_WIDTH:-2000} )) && mode=desk
+
+front_app() { lsappinfo info -only name "$(lsappinfo front)" 2>/dev/null | sed -n 's/.*"\(.*\)"$/\1/p'; }
+
+# place APP: wait for APP to be in front, move it to the widest screen (desk),
+# then size it.
+place() {
+  local app=$1 slot n
+  local -A bundle=(Rex Rex Code "Visual Studio Code")
+  for n in {1..50}; do
+    [[ $(front_app) == $app ]] && break
+    # Another app can take focus back right after; ask again every second.
+    (( n % 10 == 0 )) && open -a ${bundle[$app]}
+    sleep 0.1
+  done
+  [[ $(front_app) == $app ]] || { print -u2 "dev-layout: $app didn't come to the front"; return 0; }
+  sleep 0.3   # let its window finish appearing
+  if [[ $mode == desk ]] && (( $#screens > 1 )); then
+    for n in {2..$#screens}; do
+      [[ $(_query window $app) == $wide ]] && break
+      open -g "rectangle://execute-action?name=next-display"; sleep 0.3
+    done
+  fi
+  case $mode:$app in
+    desk:Code) slot=${DEV_CODE_SLOT:-first-third} ;;
+    desk:Rex)  slot=${DEV_REX_SLOT:-last-two-thirds} ;;
+    laptop:*)  slot=maximize ;;
+  esac
+  open -g "rectangle://execute-action?name=$slot"
+  sleep 0.2
+}
+
+case $1 in
+  --mode)  print $mode; exit ;;
+  --screens) print -l $screens; exit ;;
+  --place) place $2; exit ;;
+  desk|laptop) mode=$1 ;;
+  "") ;;
+  *) print -u2 "usage: dev-layout [desk|laptop] | --mode | --place Rex|Code"; exit 1 ;;
+esac
+
+# VS Code: one window per open session that VS Code follows. The session Rex
+# showed last goes last, so its window ends up on top.
+local -a live dirs
+live=(${(f)"$($rex --autostart=false ls --json 2>/dev/null | $jq -r '.sessions[].session_id')"})
+local current=$(cat $state/current 2>/dev/null) f id dir
+for f in $state/sessions/*(N); do
+  id=session:${f:t}
+  (( ${live[(Ie)$id]} )) || { rm -f $f; continue; }   # session is gone
+  [[ $(sed -n 2p $f) == 1 ]] || continue
+  dir=$(sed -n 1p $f); [[ -d $dir ]] || continue
+  [[ $id == $current ]] && dirs+=($dir) || dirs=($dir $dirs)
+done
+for dir in $dirs; do
+  $code $dir </dev/null
+  place Code
+done
+
+open -a Rex
+place Rex
+print "dev-layout: $mode"

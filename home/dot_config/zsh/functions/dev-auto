@@ -1,0 +1,44 @@
+# dev-auto [follow|layout|all] [on|off] — switch dev's automatic window moves.
+#
+#   follow  VS Code following Rex's session (and the focus hop that comes with it)
+#   layout  re-arranging windows: when displays change, and when `dev` opens a
+#           project. Running `dev-layout` yourself still works.
+#
+#   dev-auto                 show both
+#   dev-auto off             turn both off (`on` turns both on)
+#   dev-auto follow off      turn one off
+#   dev-auto layout          flip one
+#
+# Takes effect at once; dev-follow checks before every move. Remembered across
+# restarts, in ~/.local/state/dev/disabled-<name>.
+emulate -L zsh
+local dir=${XDG_STATE_HOME:-$HOME/.local/state}/dev
+local -a names=(follow layout)
+local what=${1:-status} to=$2
+
+case $what in
+  on|off) to=$what; what=all ;;
+esac
+case $what in
+  status) ;;
+  all)    [[ $to == (on|off) ]] || { print -u2 "usage: dev-auto [follow|layout|all] [on|off]"; return 1 } ;;
+  follow|layout) names=($what) ;;
+  *) print -u2 "usage: dev-auto [follow|layout|all] [on|off]"; return 1 ;;
+esac
+
+mkdir -p $dir
+local n
+if [[ $what != status ]]; then
+  for n in $names; do
+    case ${to:-flip} in
+      on)   rm -f $dir/disabled-$n ;;
+      off)  : >| $dir/disabled-$n ;;
+      flip) if [[ -e $dir/disabled-$n ]]; then rm -f $dir/disabled-$n; else : >| $dir/disabled-$n; fi ;;
+      *)    print -u2 "dev-auto: '$to' should be on or off"; return 1 ;;
+    esac
+  done
+  names=(follow layout)
+fi
+for n in $names; do
+  if [[ -e $dir/disabled-$n ]]; then printf '%-7s off\n' $n; else printf '%-7s on\n' $n; fi
+done
