@@ -1,0 +1,3 @@
+[mgr]
+# Pane widths: parent, current, preview.
+ratio = [1, 3, 4]
