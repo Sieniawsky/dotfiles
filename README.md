@@ -39,8 +39,8 @@ Then, by hand:
 
 ## Working on a project
 
-`dev web` opens a project in Rex: Claude Code with a terminal, plus a Review tab
-(lazygit and yazi). Add a branch (`dev web my-feature`) to work in a git
+`dev web` opens a project in Rex: Claude Code with a terminal, plus Git (lazygit)
+and Files (yazi) tabs. Add a branch (`dev web my-feature`) to work in a git
 worktree, or `--code` to bring in VS Code. Windows arrange themselves for the
 laptop or the desk monitor. Full reference: [docs/dev.md](docs/dev.md).
 

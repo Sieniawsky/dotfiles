@@ -1,6 +1,6 @@
 # dev [--code|--no-code] [project|dir] [branch] — open a Rex workspace for a
-# project: a "Claude" tab (Claude Code | terminal) and a "Review" tab
-# (lazygit | yazi).
+# project: a "Claude" tab (Claude Code | terminal), a "Git" tab (lazygit) and a
+# "Files" tab (yazi).
 #
 #   dev                  current directory
 #   dev web              a project registered with `proj` (aliases.zsh, work/*.zsh)
@@ -107,17 +107,16 @@ if [[ -z $session ]]; then
   _dev_start $session $claude_block claude
 fi
 
-# 4. The Review tab: lazygit for changes, yazi for browsing. Added to sessions
-#    that don't have one yet, behind the Claude tab.
-if ! $rex session inspect $session --json | jq -e '.windows[] | select(.label == "Review")' >/dev/null; then
-  local review git_block files_block
-  review=$($rex window new Review -s $session -c $dir --focus=false --json)
-  git_block=$(jq -er '.block_ids[0]' <<<$review)
-  files_block=$($rex split -s $session -b $git_block --split=right --ratio 40 -c $dir \
-    --focus=false --json | jq -er '.block_ids[0]')
-  [[ -d $dir/.git || -f $dir/.git ]] && _dev_start $session $git_block lazygit
-  _dev_start $session $files_block yazi
-fi
+# 4. A Git tab (lazygit, git repos only) and a Files tab (yazi), each full
+#    size. Added to sessions that don't have them yet, behind the Claude tab.
+_dev_tab() {
+  $rex session inspect $session --json | jq -e --arg l $1 '.windows[] | select(.label == $l)' >/dev/null && return
+  local block
+  block=$($rex window new $1 -s $session -c $dir --focus=false --json | jq -er '.block_ids[0]')
+  _dev_start $session $block $2
+}
+[[ -d $dir/.git || -f $dir/.git ]] && _dev_tab Git lazygit
+_dev_tab Files yazi
 
 # 5. Remember the session for dev-follow: its folder, and whether VS Code follows.
 mkdir -p $state

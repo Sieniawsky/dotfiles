@@ -43,18 +43,19 @@ Each project gets one Rex session, labelled with the project's alias (`web`),
 or `web/my-feature` for a worktree. Running `dev` again for the same project or
 branch switches to that session instead of opening another.
 
-A session has two tabs:
+A session has three tabs:
 
-| Tab | Left | Right |
-|---|---|---|
-| **Claude** | terminal (35%) | Claude Code (65%, focused) |
-| **Review** | lazygit (60%) | yazi (40%) |
+| Tab | Holds |
+|---|---|
+| **Claude** | terminal (left, 35%) and Claude Code (right, 65%, focused) |
+| **Git** | lazygit, full size |
+| **Files** | yazi, full size |
 
 Every program is started from a shell, so quitting one leaves a prompt to
 start it again: `claude -c` resumes the last conversation, `lazygit` and `yazi`
-restart the viewers. Sessions created before the Review tab existed get one
-the next time you run `dev` on them. Folders that aren't git repos get a plain
-shell instead of lazygit.
+restart the viewers. Sessions missing a tab get it the next time you run `dev`
+on them (an old Review tab is left alone; close it yourself). Folders that
+aren't git repos get no Git tab.
 
 `--code` is remembered per session. VS Code isn't opened by default.
 
@@ -160,9 +161,9 @@ That one line makes `web` a `cd` alias and lets you run `dev web`. Current
 projects: `sie`, `traj`, `web`, `vision`, `infra`, `tds`, `core`, `arc`,
 `bull`, `cont`. `dev --help` lists them.
 
-## The Review tab, for newcomers
+## The Git and Files tabs, for newcomers
 
-**lazygit** (left) shows what changed. Its panels are on the left (Status, Files,
+**lazygit** (Git tab) shows what changed. Its panels are on the left (Status, Files,
 Branches, Commits, Stash) and the diff is on the right.
 
 | Key | Does |
@@ -175,7 +176,7 @@ Branches, Commits, Stash) and the diff is on the right.
 | `?` | every key for the current panel |
 | `q` | quit |
 
-**yazi** (right) browses the code with a preview of the selected file.
+**yazi** (Files tab) browses the code with a preview of the selected file.
 
 | Key | Does |
 |---|---|
