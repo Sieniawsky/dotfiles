@@ -129,7 +129,7 @@ print -- $session >| ${state:h}/current   # for dev-layout: whose VS Code goes o
 # 6. VS Code first (when following), then Rex, so Rex ends up in front.
 if (( follow )); then
   command code $dir
-  (( auto_layout )) && dev-layout --place Code
+  (( auto_layout )) && dev-layout --place Code $dir
 fi
 # Retried for a few seconds: just after Rex launches, or right after a new
 # session is made, the app can refuse session.select until it has caught up.

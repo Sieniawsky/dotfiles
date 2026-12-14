@@ -104,8 +104,11 @@ the main checkout.
 | **laptop** | no wide screen | Rex fills the screen, VS Code fills it behind Rex |
 
 Layout is applied when `dev` opens a project, and when a display is plugged
-in or unplugged (after a 2-second pause for macOS to settle). Rectangle does the
-moving, so no extra macOS permissions are needed.
+in or unplugged (after a 2-second pause for macOS to settle). Hammerspoon does
+the moving ([windows.lua](../home/dot_hammerspoon/windows.lua)). It picks each
+window by app, and VS Code's by the folder name in its title, so it doesn't
+matter which window is in front. Placing a window that's already in place
+leaves it there.
 
 ```bash
 dev-layout               # arrange for the screens connected now
@@ -117,6 +120,23 @@ dev-layout --mode        # print the detected setup
 `dev-layout` arranges the Rex window and the VS Code window of every open
 session that has `--code`. The session Rex showed last goes on top. Other VS
 Code windows are left alone.
+
+## Window shortcuts
+
+Hammerspoon also sizes any window from the keyboard, with the keys Rectangle
+used. All are Ctrl+Opt plus:
+
+| Key | Window goes to |
+|---|---|
+| `Return` | full screen |
+| `E` / `R` / `T` | left / centre / right two thirds |
+| `D` / `G` | left / right third |
+| `U` / `I` | top-left / top-right quarter |
+| `J` / `K` | bottom-left / bottom-right quarter |
+
+Pressing a key again leaves the window where it is. Change or add keys in
+[init.lua](../home/dot_hammerspoon/init.lua); Hammerspoon reloads after
+`chezmoi apply`.
 
 ## VS Code following
 
@@ -199,8 +219,8 @@ is a separate script:
 |---|---|---|
 | `DEV_CLAUDE_RATIO` | `65` | Claude's share of the Claude tab, in percent |
 | `DEV_DESK_MIN_WIDTH` | `2000` | screen width in points that counts as a desk monitor |
-| `DEV_CODE_SLOT` | `first-third` | VS Code's place in desk setup (a Rectangle action) |
-| `DEV_REX_SLOT` | `last-two-thirds` | Rex's place in desk setup (a Rectangle action) |
+| `DEV_CODE_SLOT` | `first-third` | VS Code's place in desk setup (a slot from `windows.lua`, such as `center-two-thirds`) |
+| `DEV_REX_SLOT` | `last-two-thirds` | Rex's place in desk setup (a slot from `windows.lua`) |
 
 `dev-follow` runs from launchd, so it doesn't read `local.zsh`. Automatic
 re-layouts on display changes use the defaults for `DEV_DESK_MIN_WIDTH` and the
@@ -213,7 +233,9 @@ slots.
   in the sidebar. Following and layout work either way.
 - **`chezmoi apply`.** Installs the commands, lazygit and yazi, and the
   `com.sieniawsky.dev-follow` LaunchAgent that runs `dev-follow` at login.
-- **Rectangle** must be running (it's in the Brewfile).
+- **Hammerspoon** must be running, with Accessibility access (System Settings →
+  Privacy & Security → Accessibility). It's in the Brewfile, starts at login,
+  and installs the `hs` command that `dev-layout` uses the first time it runs.
 
 ## How it works and where things live
 
@@ -244,7 +266,8 @@ screen list every 3 seconds.
 |---|---|
 | `dev` says it couldn't switch Rex | it retries for 5s and prints Rex's reason; check Remote Control is on (see one-time setup), or click the session |
 | VS Code stopped following | `dev-auto` (is follow on?); is the session `--code`? `launchctl list \| grep dev-follow`; the log |
-| Windows didn't rearrange after plugging in | `dev-auto` (is layout on?); run `dev-layout`; check Rectangle is running |
+| Windows didn't rearrange after plugging in | `dev-auto` (is layout on?); run `dev-layout`; check Hammerspoon is running and has Accessibility access |
+| `dev-layout` says the hs command is missing | open Hammerspoon once; it installs `hs` next to Homebrew's commands |
 | A window landed on the laptop screen at the desk | run `dev-layout` |
 | Restart the background service | `launchctl kickstart -k gui/$(id -u)/com.sieniawsky.dev-follow` |
 | `rex: command not found` | the commands find Rex inside the app; to use `rex` yourself, install its CLI from Rex |

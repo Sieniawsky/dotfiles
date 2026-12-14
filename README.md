@@ -12,7 +12,7 @@ sh -c "$(curl -fsLS get.chezmoi.io)" -- -b "$HOME/.local/bin" init --apply Sieni
 That installs [chezmoi](https://www.chezmoi.io), clones this repo to `~/.local/share/chezmoi`, and then:
 
 1. Installs Homebrew (asks for your password) and everything in the [Brewfile](home/dot_config/homebrew/Brewfile):
-   GitHub CLI, VS Code and its extensions, Slack, OrbStack, Rectangle, mise, uv, antidote, ...
+   GitHub CLI, VS Code and its extensions, Slack, OrbStack, Hammerspoon, mise, uv, antidote, ...
 2. Writes your shell config, mise config, Claude Code config and VS Code settings.
 3. Installs node and python with mise, and Claude Code with Anthropic's native installer (updates itself).
 4. Applies a few macOS settings.
@@ -22,7 +22,7 @@ Then, by hand:
 - `gh auth login`
 - Sign in to Slack.
 - Install [Rex](https://www.superlogical.com/rex/download) (no Homebrew package), then run `chezmoi apply` again so it runs `rex skill setup` and connects to Claude Code.
-- Open Rectangle and VS Code once.
+- Open Hammerspoon once and allow it under System Settings → Privacy & Security → Accessibility. Then open VS Code once.
 
 ## Day to day
 
@@ -59,6 +59,7 @@ home/                                 everything chezmoi places in ~ (dot_ = "."
 │   ├── homebrew/Brewfile             every app and CLI
 │   ├── mise/config.toml              default node/python versions
 │   └── git/ignore                    global gitignore
+├── dot_hammerspoon/                 Hammerspoon: window shortcuts (Ctrl+Opt) and dev-layout's window placement
 ├── dot_local/bin/                    scripts on PATH, callable by agents and hooks too (claude-plugins-save)
 ├── dot_claude/
 │   ├── skills/ agents/ commands/     Claude Code customizations
@@ -67,7 +68,6 @@ home/                                 everything chezmoi places in ~ (dot_ = "."
 └── .chezmoiexternal.toml             things downloaded for you (scm_breeze)
 vscode/                               VS Code settings.json, keybindings.json, snippets/ (symlinked into place)
 claude/CLAUDE.md                      your global CLAUDE.md (symlinked into place)
-rectangle/RectangleConfig.json        Rectangle export (imported on launch)
 scripts/capture-from-this-mac.sh      one-time: pull config off your current Mac
 docs/dev.md                           reference for dev, dev-done, dev-auto, dev-layout
 ```

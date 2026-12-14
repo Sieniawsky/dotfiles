@@ -75,7 +75,6 @@ fi
 cat <<MSG
 
 Not captured automatically:
-  - Rectangle: Settings > General > Export, save as $repo/rectangle/RectangleConfig.json
   - ~/.gitconfig: if you want it, check it has no tokens, then: chezmoi --source "$repo" add ~/.gitconfig
 
 Next: cd "$repo" && git status && git diff
