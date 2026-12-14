@@ -12,10 +12,6 @@
 {{- range (glob (joinPath $repo "claude/*")) }}
 #   {{ . | base }}
 {{- end }}
-{{- $rect := joinPath $repo "rectangle/RectangleConfig.json" }}
-{{- if stat $rect }}
-#   RectangleConfig.json {{ include $rect | sha256sum }}
-{{- end }}
 set -euo pipefail
 
 repo={{ $repo | quote }}
@@ -40,10 +36,4 @@ link "$repo/vscode/keybindings.json" "$vscode/keybindings.json"
 link "$repo/vscode/snippets"         "$vscode/snippets"
 
 link "$repo/claude/CLAUDE.md"        "$HOME/.claude/CLAUDE.md"
-
-# Rectangle imports this file on launch and then renames it, so copy instead of linking.
-if [[ -f "$repo/rectangle/RectangleConfig.json" ]]; then
-  mkdir -p "$HOME/Library/Application Support/Rectangle"
-  cp "$repo/rectangle/RectangleConfig.json" "$HOME/Library/Application Support/Rectangle/"
-fi
 {{ end -}}

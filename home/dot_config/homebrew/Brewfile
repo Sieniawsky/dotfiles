@@ -19,7 +19,7 @@ brew "yazi"                # file browser with previews (dev's Files tab)
 cask "visual-studio-code"
 cask "slack"
 cask "orbstack"
-cask "rectangle"
+cask "hammerspoon"             # window sizing shortcuts and dev-layout (~/.hammerspoon)
 cask "font-meslo-lg-nerd-font"   # font Powerlevel10k expects
 
 # Not installed by Homebrew:

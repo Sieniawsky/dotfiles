@@ -5,8 +5,8 @@
 #   dev-layout desk|laptop     ...for that setup, whatever is plugged in
 #   dev-layout --mode          print the detected setup
 #   dev-layout --screens       print the screens (used by dev-follow)
-#   dev-layout --place APP     arrange APP's front window only (Rex or Code;
-#                              used by dev)
+#   dev-layout --place APP [DIR]  arrange APP's window only (Rex, or Code's
+#                              window for DIR; used by dev)
 #
 # Setups:
 #   desk    a wide monitor is connected: VS Code takes the left third, Rex the
@@ -18,47 +18,32 @@
 # session that `dev --code` set up. dev-follow runs this on its own whenever a
 # display is connected or disconnected.
 #
-# Windows are moved with Rectangle's URL actions, and screens and windows are
-# read with CoreGraphics, so no extra macOS permissions are needed.
+# Windows are moved by Hammerspoon (~/.hammerspoon/windows.lua) through its
+# `hs` command, which picks each window by app and folder name. Screens are read
+# here with AppKit so dev-follow can watch them without Hammerspoon.
 emulate -L zsh
 
 local rex=${commands[rex]:-"/Applications/Rex.app/Contents/Helpers/Rex Server.rex/Contents/MacOS/rex"}
 local code=${commands[code]:-/opt/homebrew/bin/code}
 local jq=${commands[jq]:-/usr/bin/jq}
+local hs=${commands[hs]:-/opt/homebrew/bin/hs}; [[ -x $hs ]] || hs=/usr/local/bin/hs
 local state=${XDG_STATE_HOME:-$HOME/.local/state}/dev
 
 # screens: one line per screen, "x y width height", top-left origin.
-# window APP: the index (from 0) of the screen holding APP's front window's
-# centre, or -1.
-# gaps APP: "left right", the space between APP's front window and the left
-# and right edges of its screen.
-_query() {
-  osascript -l JavaScript - "$@" <<'JS'
-ObjC.import('AppKit'); ObjC.import('CoreGraphics');
-function run(argv) {
-  const scr = $.NSScreen.screens, mainH = scr.objectAtIndex(0).frame.size.height, S = [];
-  for (let i = 0; i < scr.count; i++) {
-    const f = scr.objectAtIndex(i).frame;
-    S.push({x: f.origin.x, y: mainH - f.origin.y - f.size.height, w: f.size.width, h: f.size.height});
-  }
-  if (argv[0] === 'screens') return S.map(s => [s.x, s.y, s.w, s.h].join(' ')).join('\n');
-  const wins = ObjC.deepUnwrap(ObjC.castRefToObject($.CGWindowListCopyWindowInfo(
-    $.kCGWindowListOptionOnScreenOnly | $.kCGWindowListExcludeDesktopElements, 0)));
-  const w = wins.find(w => w.kCGWindowLayer === 0 && w.kCGWindowOwnerName === argv[1]);
-  if (!w) return -1;
-  const b = w.kCGWindowBounds, cx = b.X + b.Width / 2, cy = b.Y + b.Height / 2;
-  const i = S.findIndex(s => cx >= s.x && cx < s.x + s.w && cy >= s.y && cy < s.y + s.h);
-  if (argv[0] === 'gaps') {
-    if (i < 0) return '';
-    return [b.X - S[i].x, S[i].x + S[i].w - b.X - b.Width].map(Math.round).join(' ');
-  }
-  return i;
+_screens() {
+  osascript -l JavaScript <<'JS'
+ObjC.import('AppKit');
+const scr = $.NSScreen.screens, mainH = scr.objectAtIndex(0).frame.size.height, S = [];
+for (let i = 0; i < scr.count; i++) {
+  const f = scr.objectAtIndex(i).frame;
+  S.push([f.origin.x, mainH - f.origin.y - f.size.height, f.size.width, f.size.height].join(' '));
 }
+S.join('\n');
 JS
 }
 
 # Index of the widest screen, and the setup it implies.
-local -a screens; screens=(${(f)"$(_query screens)"})
+local -a screens; screens=(${(f)"$(_screens)"})
 local wide=0 i
 for i in {1..$#screens}; do
   (( ${${=screens[i]}[3]} > ${${=screens[wide+1]}[3]} )) && wide=$(( i - 1 ))
@@ -66,58 +51,38 @@ done
 local mode=laptop
 (( ${${=screens[wide+1]}[3]} >= ${DEV_DESK_MIN_WIDTH:-2000} )) && mode=desk
 
-front_app() { lsappinfo info -only name "$(lsappinfo front)" 2>/dev/null | sed -n 's/.*"\(.*\)"$/\1/p'; }
+# A zsh string as a Lua string literal.
+_lua() { local q="'" b='\'; local v=${1//$b/$b$b}; print -rn -- "$q${v//$q/$b$q}$q" }
 
-# place APP: wait for APP to be in front, move it to the widest screen (desk),
-# then size it.
+# place APP [DIR]: put APP's window in its slot (on the widest screen at the
+# desk). For Code, DIR picks the window whose title names that folder; if none
+# shows up within 5 seconds, Code's front window is used instead.
 place() {
-  local app=$1 slot n
-  local -A bundle=(Rex Rex Code "Visual Studio Code")
-  for n in {1..50}; do
-    [[ $(front_app) == $app ]] && break
-    # Another app can take focus back right after; ask again every second.
-    (( n % 10 == 0 )) && open -a ${bundle[$app]}
-    sleep 0.1
-  done
-  [[ $(front_app) == $app ]] || { print -u2 "dev-layout: $app didn't come to the front"; return 0; }
-  sleep 0.3   # let its window finish appearing
-  if [[ $mode == desk ]] && (( $#screens > 1 )); then
-    for n in {2..$#screens}; do
-      [[ $(_query window $app) == $wide ]] && break
-      open -g "rectangle://execute-action?name=next-display"; sleep 0.3
-    done
-  fi
+  local app=$1 title=${2:t} slot where= out n
   case $mode:$app in
     desk:Code) slot=${DEV_CODE_SLOT:-first-third} ;;
     desk:Rex)  slot=${DEV_REX_SLOT:-last-two-thirds} ;;
     laptop:*)  slot=maximize ;;
   esac
-  # Rectangle treats the same action on a window it already put there as a
-  # repeat and moves it on (last-two-thirds flips to first-two-thirds, thirds
-  # cycle first → centre → last). So check a first-* window ended up against
-  # the left edge and a last-* one against the right, and send it again until
-  # it does (a third can take two more goes).
-  local -a gaps
-  for n in {1..3}; do
-    open -g "rectangle://execute-action?name=$slot"
-    sleep 0.4
-    gaps=(${=$(_query gaps $app)})
-    (( $#gaps == 2 )) || break
-    case $slot in
-      first-*) (( gaps[1] < gaps[2] )) && break ;;
-      last-*)  (( gaps[2] < gaps[1] )) && break ;;
-      *) break ;;
-    esac
+  [[ $mode == desk ]] && where=widest
+  [[ -x $hs ]] || { print -u2 "dev-layout: the hs command is missing; open Hammerspoon once"; return 0; }
+  for n in {1..50}; do
+    (( n == 50 )) && title=
+    out=$($hs -c "return windows.place($(_lua $app), $(_lua $slot), $(_lua $where), $(_lua $title))" 2>&1)
+    [[ $out == ok ]] && return 0
+    [[ $out == "no app" || $out == "no window" ]] || break
+    sleep 0.1
   done
+  print -u2 "dev-layout: couldn't place $app: ${out//$'\n'/ } (is Hammerspoon running?)"
 }
 
 case $1 in
   --mode)  print $mode; exit ;;
   --screens) print -l $screens; exit ;;
-  --place) place $2; exit ;;
+  --place) place $2 $3; exit ;;
   desk|laptop) mode=$1 ;;
   "") ;;
-  *) print -u2 "usage: dev-layout [desk|laptop] | --mode | --place Rex|Code"; exit 1 ;;
+  *) print -u2 "usage: dev-layout [desk|laptop] | --mode | --place Rex|Code [dir]"; exit 1 ;;
 esac
 
 # VS Code: one window per open session that VS Code follows. The session Rex
@@ -134,7 +99,7 @@ for f in $state/sessions/*(N); do
 done
 for dir in $dirs; do
   $code $dir </dev/null
-  place Code
+  place Code $dir
 done
 
 open -a Rex
