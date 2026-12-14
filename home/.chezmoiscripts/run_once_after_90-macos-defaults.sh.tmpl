@@ -1,0 +1,27 @@
+{{ if eq .chezmoi.os "darwin" -}}
+#!/bin/bash
+# macOS settings. Runs once per machine. To re-apply after editing:
+#   chezmoi execute-template < "$(chezmoi source-path)/.chezmoiscripts/run_once_after_90-macos-defaults.sh.tmpl" | bash
+# Kept small and safe: add your own below.
+set -euo pipefail
+
+echo "==> macOS defaults"
+
+# Keyboard: fast key repeat, and repeat instead of the accent popup when holding a key.
+defaults write NSGlobalDomain KeyRepeat -int 2
+defaults write NSGlobalDomain InitialKeyRepeat -int 15
+defaults write NSGlobalDomain ApplePressAndHoldEnabled -bool false
+
+# Finder: show file extensions, hidden files, path bar and status bar.
+defaults write NSGlobalDomain AppleShowAllExtensions -bool true
+defaults write com.apple.finder AppleShowAllFiles -bool true
+defaults write com.apple.finder ShowPathbar -bool true
+defaults write com.apple.finder ShowStatusBar -bool true
+
+# Don't write .DS_Store files on network and USB drives.
+defaults write com.apple.desktopservices DSDontWriteNetworkStores -bool true
+defaults write com.apple.desktopservices DSDontWriteUSBStores -bool true
+
+killall Finder >/dev/null 2>&1 || true
+echo "    Some keyboard settings take effect after you log out and back in."
+{{ end -}}

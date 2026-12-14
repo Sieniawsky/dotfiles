@@ -1,0 +1,23 @@
+# ~/.zprofile — login shells (every new terminal tab on macOS, and the shells
+# Rex / Claude Code start). Only PATH-style setup belongs here; interactive
+# niceties live in ~/.zshrc. Managed by chezmoi: edit with `chezmoi edit ~/.zprofile`.
+
+# Homebrew (Apple Silicon first, then Intel). Also adds brew's zsh completions to fpath.
+if [[ -x /opt/homebrew/bin/brew ]]; then
+  eval "$(/opt/homebrew/bin/brew shellenv)"
+elif [[ -x /usr/local/bin/brew ]]; then
+  eval "$(/usr/local/bin/brew shellenv)"
+fi
+
+# ~/.local/bin: Claude Code, uv tools, chezmoi, and the scripts in this repo's
+# home/dot_local/bin (helpers meant to be callable by agents, not just by you).
+typeset -U path
+path=("$HOME/.local/bin" $path)
+
+# mise shims, so non-interactive shells (agents, editors, scripts) get the
+# same node/python versions as your prompt. ~/.zshrc does the full `activate`.
+if (( $+commands[mise] )); then
+  eval "$(mise activate zsh --shims)"
+fi
+
+export EDITOR=pico

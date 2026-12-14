@@ -1,0 +1,28 @@
+# Everything Homebrew installs on a new Mac. chezmoi runs `brew bundle` whenever
+# this file changes. Add things here rather than with a bare `brew install`.
+# To see what's installed but missing here: brew bundle cleanup --file=~/.config/homebrew/Brewfile
+
+# Shell
+brew "antidote"            # zsh plugin manager (replaces antigen)
+brew "git"
+brew "jq"
+
+# Dev tooling
+brew "gh"                  # GitHub CLI
+brew "mise"                # node/python versions (replaces pyenv + nvm)
+brew "uv"                  # Python packages and tools
+brew "awscli"              # Trajekt AWS profiles
+
+# Apps
+cask "visual-studio-code"
+cask "slack"
+cask "orbstack"
+cask "rectangle"
+cask "font-meslo-lg-nerd-font"   # font Powerlevel10k expects
+
+# Not installed by Homebrew:
+#   Claude Code: Anthropic's native installer (updates itself), see .chezmoiscripts
+#   Rex:         no Homebrew package; download from https://www.superlogical.com/rex/download
+
+# VS Code extensions. Fill in from your current Mac with scripts/capture-from-this-mac.sh,
+# or: code --list-extensions | sed 's/.*/vscode "&"/'

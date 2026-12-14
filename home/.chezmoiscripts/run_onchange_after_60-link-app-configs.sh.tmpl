@@ -1,0 +1,49 @@
+{{ if eq .chezmoi.os "darwin" -}}
+{{- $repo := .chezmoi.workingTree -}}
+#!/bin/bash
+# Point apps that rewrite their own config files at the copies in this repo,
+# using symlinks, so changes made in the app show up as git changes.
+# Done with a script rather than chezmoi-managed files so chezmoi never
+# changes permissions on ~/Library.
+# Re-runs when the set of files below changes:
+{{- range (glob (joinPath $repo "vscode/*")) }}
+#   {{ . | base }}
+{{- end }}
+{{- range (glob (joinPath $repo "claude/*")) }}
+#   {{ . | base }}
+{{- end }}
+{{- $rect := joinPath $repo "rectangle/RectangleConfig.json" }}
+{{- if stat $rect }}
+#   RectangleConfig.json {{ include $rect | sha256sum }}
+{{- end }}
+set -euo pipefail
+
+repo={{ $repo | quote }}
+
+# link <file in repo> <path in home>. Backs up a real file before replacing it.
+link() {
+  local src="$1" dest="$2"
+  [[ -e "$src" ]] || return 0
+  mkdir -p "$(dirname "$dest")"
+  if [[ -e "$dest" && ! -L "$dest" ]]; then
+    mv "$dest" "$dest.before-dotfiles"
+    echo "    backed up $dest -> $dest.before-dotfiles"
+  fi
+  ln -sfn "$src" "$dest"
+}
+
+echo "==> Linking app configs"
+
+vscode="$HOME/Library/Application Support/Code/User"
+link "$repo/vscode/settings.json"    "$vscode/settings.json"
+link "$repo/vscode/keybindings.json" "$vscode/keybindings.json"
+link "$repo/vscode/snippets"         "$vscode/snippets"
+
+link "$repo/claude/CLAUDE.md"        "$HOME/.claude/CLAUDE.md"
+
+# Rectangle imports this file on launch and then renames it, so copy instead of linking.
+if [[ -f "$repo/rectangle/RectangleConfig.json" ]]; then
+  mkdir -p "$HOME/Library/Application Support/Rectangle"
+  cp "$repo/rectangle/RectangleConfig.json" "$HOME/Library/Application Support/Rectangle/"
+fi
+{{ end -}}

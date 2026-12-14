@@ -1,0 +1,13 @@
+{{ if eq .chezmoi.os "darwin" -}}
+#!/bin/bash
+# Install Homebrew if it isn't there. Runs once per machine.
+set -euo pipefail
+
+if [[ -x /opt/homebrew/bin/brew || -x /usr/local/bin/brew ]]; then
+  exit 0
+fi
+
+echo "==> Installing Homebrew (it will ask for your password)"
+# NONINTERACTIVE only in CI; on a real Mac the installer needs to ask for sudo.
+NONINTERACTIVE="${CI:-}" /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+{{ end -}}

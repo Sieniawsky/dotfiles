@@ -1,0 +1,28 @@
+# ~/.zshrc — interactive shells. Kept thin on purpose: the real config lives in
+# ~/.config/zsh/. Managed by chezmoi: edit with `chezmoi edit ~/.zshrc`.
+
+# Powerlevel10k instant prompt. Must stay near the top: anything that might
+# prompt for input (passwords, [y/n]) has to go above this block.
+if [[ -r "${XDG_CACHE_HOME:-$HOME/.cache}/p10k-instant-prompt-${(%):-%n}.zsh" ]]; then
+  source "${XDG_CACHE_HOME:-$HOME/.cache}/p10k-instant-prompt-${(%):-%n}.zsh"
+fi
+
+ZCONF="${XDG_CONFIG_HOME:-$HOME/.config}/zsh"
+
+# Your own functions: one file per function in functions/, loaded on first use.
+fpath=("$ZCONF/functions" $fpath)
+autoload -Uz "$ZCONF"/functions/*(N:t)
+
+source "$ZCONF/plugins.zsh"   # antidote: oh-my-zsh git plugin, completions, autosuggestions, p10k
+source "$ZCONF/tools.zsh"     # mise, scm_breeze
+source "$ZCONF/aliases.zsh"   # personal aliases
+
+# Work: one file per company/client. Delete a file when you leave.
+for f in "$ZCONF"/work/*.zsh(N); do source "$f"; done
+unset f
+
+# Machine-only overrides that should never be committed.
+[[ -r "$ZCONF/local.zsh" ]] && source "$ZCONF/local.zsh"
+
+# Prompt. Customize with `p10k configure`, then `chezmoi add ~/.p10k.zsh`.
+[[ -r ~/.p10k.zsh ]] && source ~/.p10k.zsh

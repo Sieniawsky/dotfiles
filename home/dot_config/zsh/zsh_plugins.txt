@@ -1,0 +1,18 @@
+# antidote plugin list. Replaces .antigenrc. Order matters.
+# After editing, open a new shell: the static bundle is regenerated automatically.
+
+# Makes oh-my-zsh plugins work under antidote (must be first).
+getantidote/use-omz
+ohmyzsh/ohmyzsh path:lib
+
+# Extra completions (added to fpath before compinit).
+zsh-users/zsh-completions path:src kind:fpath
+
+# oh-my-zsh git aliases (gst, gco, gp, ...), same as before.
+ohmyzsh/ohmyzsh path:plugins/git
+
+zsh-users/zsh-autosuggestions
+romkatv/powerlevel10k
+
+# Must be last.
+zsh-users/zsh-syntax-highlighting

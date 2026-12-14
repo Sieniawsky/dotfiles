@@ -1,0 +1,13 @@
+{{ if eq .chezmoi.os "darwin" -}}
+#!/bin/bash
+# Install Claude Code with Anthropic's native installer, which keeps itself
+# up to date. Runs once per machine; afterwards Claude Code updates itself.
+set -euo pipefail
+
+if command -v claude >/dev/null 2>&1 || [[ -x "$HOME/.local/bin/claude" ]]; then
+  exit 0
+fi
+
+echo "==> Installing Claude Code"
+curl -fsSL https://claude.ai/install.sh | bash
+{{ end -}}

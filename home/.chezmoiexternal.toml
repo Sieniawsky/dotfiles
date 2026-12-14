@@ -1,0 +1,6 @@
+# Things chezmoi downloads for you, so nothing has to be fetched by hand.
+
+[".scm_breeze"]
+    type = "git-repo"
+    url = "https://github.com/scmbreeze/scm_breeze.git"
+    refreshPeriod = "168h"

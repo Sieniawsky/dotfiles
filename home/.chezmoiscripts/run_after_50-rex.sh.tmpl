@@ -1,0 +1,28 @@
+{{ if eq .chezmoi.os "darwin" -}}
+#!/bin/bash
+# Rex has no Homebrew package, so it's installed by hand. This runs on every
+# `chezmoi apply` but only does something until Rex is set up:
+#   - Rex not installed yet: print a reminder.
+#   - Rex installed: run `rex skill setup` once, which adds Rex's skill and
+#     hooks to Claude Code.
+set -euo pipefail
+
+state="$HOME/.local/state/dotfiles"
+marker="$state/rex-skill-setup-done"
+[[ -e "$marker" ]] && exit 0
+
+if ! command -v rex >/dev/null 2>&1; then
+  if [[ ! -d /Applications/Rex.app ]]; then
+    echo "==> Rex isn't installed. Download it from https://www.superlogical.com/rex/download"
+    echo "    then run 'chezmoi apply' again to connect it to Claude Code."
+  else
+    echo "==> Rex is installed but its 'rex' command isn't on PATH yet."
+    echo "    Install the command from Rex, then run 'chezmoi apply' again."
+  fi
+  exit 0
+fi
+
+echo "==> Connecting Rex to Claude Code (rex skill setup)"
+rex skill setup
+mkdir -p "$state" && touch "$marker"
+{{ end -}}

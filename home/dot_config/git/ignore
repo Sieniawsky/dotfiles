@@ -1,0 +1,5 @@
+# Global gitignore (git reads ~/.config/git/ignore automatically).
+.DS_Store
+.vscode/*.log
+*.swp
+.env.local

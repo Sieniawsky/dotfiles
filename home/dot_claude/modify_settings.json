@@ -1,0 +1,16 @@
+{{- /* chezmoi:modify-template */ -}}
+{{- /*
+  ~/.claude/settings.json is written by more than one tool: you, Claude Code
+  (/permissions, /config) and Rex (`rex skill setup` adds hooks). So instead of
+  replacing the file, chezmoi merges the settings kept in
+  home/.chezmoitemplates/claude-settings.json on top of what's already there.
+  Keys you set in the repo win; everything else is left alone. Lists (like a
+  hook event's list of hooks) are replaced, not merged, so don't define hooks
+  in the repo for an event Rex also uses.
+*/ -}}
+{{- $current := dict -}}
+{{- if .chezmoi.stdin | trim -}}
+{{-   $current = .chezmoi.stdin | fromJson -}}
+{{- end -}}
+{{- $managed := includeTemplate "claude-settings.json" . | fromJson -}}
+{{ mergeOverwrite $current $managed | toPrettyJson "  " }}
