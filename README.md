@@ -111,11 +111,6 @@ mise's python if they break.
 
 ## CI
 
-[`.github/workflows/ci.yml`](.github/workflows/ci.yml) has two jobs:
-
-- **lint** runs on every PR, on Linux: shellcheck on the setup scripts (rendered as
-  if on a Mac) and a zsh syntax check.
-- **macos** runs the whole setup on a clean macOS runner, then checks the shell
-  starts without errors. GitHub's free macOS runners often queue for a long time,
-  so it runs only on pushes to `main`, every Monday, and on demand
-  (`gh workflow run bootstrap`).
+[`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs on every PR and push to
+`main`, on Linux: shellcheck on the setup scripts (rendered as if on a Mac) and a
+zsh syntax check. Nothing in CI runs the full setup; test that on a real Mac.

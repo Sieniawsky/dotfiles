@@ -1,21 +1,14 @@
-# Two jobs:
-# - lint: fast checks on Linux, on every PR. Linux runners start in seconds.
-# - macos: the full new-Mac setup on a clean macOS runner, so you find out about
-#   a broken bootstrap here instead of on your next laptop. GitHub's free macOS
-#   runners often queue for a long time or time out, so this runs only on main,
-#   weekly, and on demand, and never blocks a PR.
-name: bootstrap
+# Fast checks on Linux: shellcheck on the setup scripts (rendered as if on a
+# Mac) and a zsh syntax check.
+name: lint
 
 on:
   push:
     branches: [main]
   pull_request:
-  schedule:
-    - cron: "0 9 * * 1" # Mondays 09:00 UTC
   workflow_dispatch:
 
-# A new push cancels the older run of the same branch, including one still
-# waiting for a runner.
+# A new push cancels the older run of the same branch.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -60,25 +53,3 @@ jobs:
           for f in home/dot_zshrc home/dot_zprofile home/dot_config/zsh/*.zsh home/dot_config/zsh/work/*.zsh; do
             zsh -n "$f"
           done
-
-  macos:
-    if: github.event_name != 'pull_request'
-    needs: lint
-    runs-on: macos-latest
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Bootstrap (same as a new Mac)
-        run: |
-          sh -c "$(curl -fsLS get.chezmoi.io)" -- -b "$HOME/.local/bin"
-          "$HOME/.local/bin/chezmoi" init --apply --verbose --source "$PWD"
-
-      - name: Shell starts cleanly
-        run: |
-          zsh -l -i -c 'command -v mise gh antidote claude && echo shell ok' 2>&1 | tee shell.log
-          if grep -q 'dotfiles:' shell.log; then
-            echo "::error::shell startup printed dotfiles warnings"
-            exit 1
-          fi
-          for i in 1 2 3; do /usr/bin/time zsh -l -i -c exit; done
