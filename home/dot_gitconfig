@@ -1,0 +1,5 @@
+[user]
+	email = m.sieniawski@live.ca
+	name = Martin Sieniawski
+[push]
+	autoSetupRemote = true
