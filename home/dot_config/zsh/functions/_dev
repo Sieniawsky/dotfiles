@@ -1,0 +1,14 @@
+#compdef dev dev-done
+# Completion for `dev` and `dev-done`: project names, then branches of that project.
+local -a projects
+projects=(${(k)proj_dirs})
+_arguments \
+  '--code[open VS Code and have it follow this session]' \
+  '--no-code[stop VS Code following this session]' \
+  '1:project:compadd -a projects' \
+  '2:branch:->branch'
+if [[ $state == branch && -n ${proj_dirs[$words[CURRENT-1]]} ]]; then
+  local -a branches
+  branches=(${(f)"$(git -C ${proj_dirs[$words[CURRENT-1]]} for-each-ref --format='%(refname:short)' refs/heads 2>/dev/null)"})
+  compadd -a branches
+fi

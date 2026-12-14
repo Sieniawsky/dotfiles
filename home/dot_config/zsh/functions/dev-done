@@ -1,0 +1,45 @@
+# dev-done [project] [branch] — finish with a worktree made by `dev`: close its
+# Rex session and remove the worktree. The branch itself is kept (delete it
+# with `git branch -d BRANCH` once it's merged).
+#
+#   dev-done web my-feature
+#   dev-done                 inside a worktree: that worktree
+#
+# git refuses to remove a worktree with uncommitted changes; commit, stash or
+# discard them first.
+emulate -L zsh
+setopt err_return
+
+local rex=${commands[rex]:-"/Applications/Rex.app/Contents/Helpers/Rex Server.rex/Contents/MacOS/rex"}
+local name=$1 branch=$2 dir label repo
+
+if [[ -z $name ]]; then
+  dir=$(git rev-parse --show-toplevel 2>/dev/null) || { print -u2 "dev-done: not in a git worktree"; return 1; }
+  branch=$(git -C $dir branch --show-current)
+else
+  local pdir=${proj_dirs[$name]}
+  [[ -z $pdir && -d $name ]] && pdir=${name:A}
+  [[ -n $pdir ]] || { print -u2 "dev-done: unknown project '$name'"; return 1; }
+  [[ -n $branch ]] || { print -u2 "usage: dev-done [project|dir branch]"; return 1; }
+  repo=$(git -C $pdir rev-parse --show-toplevel)
+  dir=$(git -C $repo worktree list --porcelain |
+    awk -v b="refs/heads/$branch" '/^worktree /{w=substr($0,10)} $0=="branch " b {print w; exit}')
+  [[ -n $dir ]] || { print -u2 "dev-done: no worktree for branch $branch"; return 1; }
+fi
+repo=${$(git -C $dir rev-parse --path-format=absolute --git-common-dir):h}
+[[ $dir != $repo ]] || { print -u2 "dev-done: $dir is the main checkout, not a worktree"; return 1; }
+
+# `dev` labelled the session "<project>/<branch>".
+local proj=${(k)proj_dirs[(Re)$repo]} session
+[[ -n $proj ]] || proj=${repo:t}
+session=$($rex ls --json 2>/dev/null |
+  jq -r --arg l "$proj/$branch" '.sessions[] | select(.label == $l) | .session_id' | head -1)
+
+[[ $PWD == $dir* ]] && cd $repo
+git -C $repo worktree remove $dir
+rmdir ${dir:h} 2>/dev/null || true   # drop <repo>.worktrees once empty
+print "dev-done: removed worktree $dir (branch $branch kept)"
+if [[ -n $session ]]; then
+  rm -f ${XDG_STATE_HOME:-$HOME/.local/state}/dev/sessions/${session#session:}
+  $rex kill $session && print "dev-done: closed Rex session"
+fi

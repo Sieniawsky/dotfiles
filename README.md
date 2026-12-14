@@ -37,6 +37,13 @@ Then, by hand:
 | Install a new app or CLI | add it to the Brewfile, then `apply` (runs `brew bundle`) |
 | Reload the shell | `reload` |
 
+## Working on a project
+
+`dev web` opens a project in Rex: Claude Code with a terminal, plus a Review tab
+(lazygit and yazi). Add a branch (`dev web my-feature`) to work in a git
+worktree, or `--code` to bring in VS Code. Windows arrange themselves for the
+laptop or the desk monitor. Full reference: [docs/dev.md](docs/dev.md).
+
 ## Where things go
 
 ```
@@ -62,6 +69,7 @@ vscode/                               VS Code settings.json, keybindings.json, s
 claude/CLAUDE.md                      your global CLAUDE.md (symlinked into place)
 rectangle/RectangleConfig.json        Rectangle export (imported on launch)
 scripts/capture-from-this-mac.sh      one-time: pull config off your current Mac
+docs/dev.md                           reference for dev, dev-done, dev-auto, dev-layout
 ```
 
 **Zsh functions or scripts?** Put helpers you type in `home/dot_config/zsh/functions/<name>`
