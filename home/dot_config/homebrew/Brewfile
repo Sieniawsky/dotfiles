@@ -12,8 +12,8 @@ brew "gh"                  # GitHub CLI
 brew "mise"                # node/python versions (replaces pyenv + nvm)
 brew "uv"                  # Python packages and tools
 brew "awscli"              # Trajekt AWS profiles
-brew "lazygit"             # git TUI: review diffs (dev's Review tab)
-brew "yazi"                # file browser with previews (dev's Review tab)
+brew "lazygit"             # git TUI: review diffs (dev's Git tab)
+brew "yazi"                # file browser with previews (dev's Files tab)
 
 # Apps
 cask "visual-studio-code"
