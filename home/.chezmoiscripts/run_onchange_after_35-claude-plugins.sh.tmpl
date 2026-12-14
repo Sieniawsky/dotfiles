@@ -1,0 +1,46 @@
+{{ if eq .chezmoi.os "darwin" -}}
+{{- $s := includeTemplate "claude-settings.json" . | fromJson -}}
+{{- $markets := get $s "extraKnownMarketplaces" | default dict -}}
+{{- $plugins := get $s "enabledPlugins" | default dict -}}
+#!/bin/bash
+# Install the Claude Code plugins listed in the repo's claude-settings.json.
+# Re-runs whenever that list changes (save it with `claude-plugins-save`).
+# Claude Code would also fetch these in the background on first launch; doing
+# it here means they're ready before you open it, and errors show up now.
+# plugins hash: {{ dict "m" $markets "p" $plugins | toJson | sha256sum }}
+set -uo pipefail
+export PATH="$HOME/.local/bin:$PATH"
+
+if ! command -v claude >/dev/null 2>&1; then
+  echo "==> Claude Code not installed; skipping plugins"
+  exit 0
+fi
+
+failed=0
+try() { "$@" || { echo "    failed: $*"; failed=1; }; }
+
+echo "==> Claude Code plugins"
+{{- $official := false }}
+{{- range $id, $on := $plugins }}{{ if hasSuffix "@claude-plugins-official" $id }}{{ $official = true }}{{ end }}{{ end }}
+{{- if $official }}
+# Not registered until Claude Code's first interactive session, so add it explicitly.
+claude plugin marketplace add anthropics/claude-plugins-official >/dev/null 2>&1 || true
+{{- end }}
+{{- range $name, $m := $markets }}
+{{- $src := $m.source }}
+{{- if eq $src.source "github" }}
+claude plugin marketplace add {{ $src.repo | quote }} >/dev/null 2>&1 || true   # {{ $name }}
+{{- else if eq $src.source "git" "url" }}
+claude plugin marketplace add {{ $src.url | quote }} >/dev/null 2>&1 || true   # {{ $name }}
+{{- else if eq $src.source "directory" "file" }}
+claude plugin marketplace add {{ $src.path | quote }} >/dev/null 2>&1 || true   # {{ $name }}
+{{- end }}
+{{- end }}
+{{- range $id, $on := $plugins }}
+{{- if $on }}
+try claude plugin install {{ $id | quote }} --scope user
+{{- end }}
+{{- end }}
+
+exit "$failed"
+{{ end -}}

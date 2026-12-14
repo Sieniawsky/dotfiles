@@ -52,7 +52,7 @@ home/                                 everything chezmoi places in ~ (dot_ = "."
 │   ├── homebrew/Brewfile             every app and CLI
 │   ├── mise/config.toml              default node/python versions
 │   └── git/ignore                    global gitignore
-├── dot_local/bin/                    scripts on PATH, callable by agents and hooks too
+├── dot_local/bin/                    scripts on PATH, callable by agents and hooks too (claude-plugins-save)
 ├── dot_claude/
 │   ├── skills/ agents/ commands/     Claude Code customizations
 │   └── modify_settings.json          merges .chezmoitemplates/claude-settings.json into ~/.claude/settings.json
@@ -73,6 +73,14 @@ from any shell and any process, not only an interactive zsh.
 by Rex (hooks). So chezmoi doesn't overwrite it: it merges the keys in
 `home/.chezmoitemplates/claude-settings.json` on top. Keys in the repo win; lists such as a
 hook event's hooks are replaced rather than merged, so leave hooks for events Rex uses out of the repo.
+
+**Claude Code plugins.** Install them as usual (`/plugin` or `claude plugin install`), then run
+`claude-plugins-save` and commit. That copies `enabledPlugins` and `extraKnownMarketplaces`
+from `~/.claude/settings.json` into the repo, removals included. On other machines,
+`chezmoi update` merges them in and installs anything new. The plugin files themselves
+(`~/.claude/plugins/`) are downloads and machine state, so they stay out of git. Until you
+save, a plugin you disabled or uninstalled comes back on the next `chezmoi apply`, because the
+repo still lists it.
 
 **App-edited files** (VS Code settings, `CLAUDE.md`) are symlinks into this repo, so changes
 you make in the app show up in `git status` directly.
