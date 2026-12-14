@@ -131,11 +131,24 @@ if (( follow )); then
   command code $dir
   (( auto_layout )) && dev-layout --place Code
 fi
-local client
-client=$($rex client ls --json |
-  jq -r '[.clients[] | select(.info.kind == "app" and .info.platform == "macos")][0].client_id // empty')
-if [[ -z $client ]] || ! $rex -C $client do session.select session_id=$session >/dev/null 2>&1; then
-  print -u2 "dev: couldn't switch Rex to '$label'; pick it in Rex's sidebar (or turn on Remote Control in Rex settings)"
+# Retried for a few seconds: just after Rex launches, or right after a new
+# session is made, the app can refuse session.select until it has caught up.
+local client err= try
+for try in {1..10}; do
+  client=$($rex client ls --json | jq -r '[.clients[]
+    | select(.info.kind == "app" and .info.platform == "macos" and .connection_state == "connected")
+    ][0].client_id // empty') || client=
+  if [[ -z $client ]]; then
+    err="the Rex app isn't connected"
+  elif err=$($rex -C $client do session.select session_id=$session 2>&1 >/dev/null); then
+    err=; break
+  else
+    err=${err:-session.select failed}
+  fi
+  sleep 0.5
+done
+if [[ -n $err ]]; then
+  print -u2 "dev: couldn't switch Rex to '$label' (${err//$'\n'/ }); pick it in Rex's sidebar, or check Remote Control is on in Rex settings"
 fi
 open -a Rex
 (( auto_layout )) && dev-layout --place Rex

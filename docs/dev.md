@@ -242,7 +242,7 @@ screen list every 3 seconds.
 
 | Problem | Try |
 |---|---|
-| `dev` says it couldn't switch Rex | turn on Remote Control (see one-time setup), or click the session |
+| `dev` says it couldn't switch Rex | it retries for 5s and prints Rex's reason; check Remote Control is on (see one-time setup), or click the session |
 | VS Code stopped following | `dev-auto` (is follow on?); is the session `--code`? `launchctl list \| grep dev-follow`; the log |
 | Windows didn't rearrange after plugging in | `dev-auto` (is layout on?); run `dev-layout`; check Rectangle is running |
 | A window landed on the laptop screen at the desk | run `dev-layout` |
