@@ -1,0 +1,7 @@
+# zsh-startup-time [runs] — time how long a new interactive shell takes to start.
+# One file per function in this folder; the file name is the function name and
+# it is loaded the first time you call it. Aim for well under 0.2s.
+local runs=${1:-5} i
+for i in {1..$runs}; do
+  /usr/bin/time zsh -i -c exit
+done

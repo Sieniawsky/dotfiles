@@ -1,0 +1,34 @@
+#!/bin/bash
+# claude-plugins-save — copy the Claude Code plugins and marketplaces on this
+# machine into the dotfiles repo, so every other machine gets them.
+#
+# Run it after `claude plugin install/uninstall/enable/disable` or
+# `/plugin ...`, then commit (`dots`, git commit, git push).
+#
+# Claude Code records plugins in two keys of ~/.claude/settings.json:
+#   enabledPlugins          "name@marketplace": true/false
+#   extraKnownMarketplaces  where each non-official marketplace comes from
+# This replaces those two keys in the repo's copy with this machine's, so
+# removals are saved too. Everything else in the repo's copy is untouched.
+set -euo pipefail
+
+live="$HOME/.claude/settings.json"
+repo="$(chezmoi source-path)/.chezmoitemplates/claude-settings.json"
+
+[[ -f "$live" ]] || { echo "No $live yet: install a plugin first."; exit 1; }
+
+tmp="$(mktemp)"
+jq --slurpfile live "$live" '
+  del(.enabledPlugins, .extraKnownMarketplaces)
+  + ($live[0] | {enabledPlugins, extraKnownMarketplaces} | with_entries(select(.value != null)))
+' "$repo" > "$tmp"
+mv "$tmp" "$repo"
+
+# Marketplaces on a local path only work on machines that have that path.
+jq -r '.extraKnownMarketplaces // {} | to_entries[]
+  | select(.value.source.source == "directory" or .value.source.source == "file")
+  | "warning: marketplace \(.key) is a local path (\(.value.source.path)); other machines need it too"' "$repo" >&2
+
+echo "Saved to $repo:"
+jq '{enabledPlugins, extraKnownMarketplaces}' "$repo"
+echo "Commit with: chezmoi cd && git add -A && git commit -m 'Update Claude Code plugins'"

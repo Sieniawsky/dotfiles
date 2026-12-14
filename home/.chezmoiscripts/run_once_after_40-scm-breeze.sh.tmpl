@@ -1,0 +1,12 @@
+{{ if eq .chezmoi.os "darwin" -}}
+#!/bin/bash
+# Create SCM Breeze's ~/.scmbrc and ~/.git.scmbrc from its examples. We don't run
+# its install.sh because that edits ~/.zshrc, which chezmoi owns.
+set -euo pipefail
+
+[[ -d "$HOME/.scm_breeze" ]] || exit 0
+export scmbDir="$HOME/.scm_breeze"
+# shellcheck disable=SC1091
+source "$scmbDir/lib/scm_breeze.sh"
+_create_or_patch_scmbrc
+{{ end -}}

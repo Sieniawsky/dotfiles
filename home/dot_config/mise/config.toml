@@ -1,0 +1,11 @@
+# Global default tool versions. Projects override these with their own
+# mise.toml, .tool-versions, .nvmrc, .node-version or .python-version.
+# Replaces pyenv + nvm. Add tools with e.g. `mise use -g go@latest`.
+
+[tools]
+node = "lts"
+python = "3.12"
+
+[settings]
+# Read the version files your existing projects already have.
+idiomatic_version_file_enable_tools = ["node", "python"]
