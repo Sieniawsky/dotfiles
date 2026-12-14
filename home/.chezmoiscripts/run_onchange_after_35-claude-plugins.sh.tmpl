@@ -17,6 +17,8 @@ if ! command -v claude >/dev/null 2>&1; then
 fi
 
 failed=0
+# Only called when claude-settings.json enables at least one plugin.
+# shellcheck disable=SC2329
 try() { "$@" || { echo "    failed: $*"; failed=1; }; }
 
 echo "==> Claude Code plugins"
