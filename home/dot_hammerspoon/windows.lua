@@ -56,6 +56,10 @@ end
 -- where is "widest" to move it to the widest screen, or "" to keep its screen;
 -- title, if not "", picks the window by folder name. Returns "ok", or why not.
 function M.place(appName, slot, where, title)
+  -- Without Accessibility, apps show no windows and nothing can be moved.
+  if not hs.accessibilityState() then
+    return "Hammerspoon has no Accessibility permission (System Settings > Privacy & Security > Accessibility)"
+  end
   local app = hs.application.get(apps[appName] or appName)
   if not app then return "no app" end
   local win

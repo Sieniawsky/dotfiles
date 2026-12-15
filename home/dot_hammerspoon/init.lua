@@ -9,6 +9,8 @@ local prefix = hs.fs.attributes("/opt/homebrew") and "/opt/homebrew" or "/usr/lo
 if not hs.ipc.cliStatus(prefix) then hs.ipc.cliInstall(prefix) end
 
 hs.autoLaunch(true)
+-- Window moves need Accessibility; ask for it (opens the macOS prompt) if missing.
+if not hs.accessibilityState() then hs.accessibilityState(true) end
 hs.window.animationDuration = 0
 
 windows = require("windows")   -- global, so `hs -c` can reach it
