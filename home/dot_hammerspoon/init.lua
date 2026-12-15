@@ -5,8 +5,15 @@
 
 require("hs.ipc")
 -- The `hs` command line tool, next to Homebrew's commands, for dev-layout.
+-- Checked by the binary alone: Hammerspoon 1.1.1 ships no hs.1 man page, so
+-- cliStatus always calls the install incomplete.
 local prefix = hs.fs.attributes("/opt/homebrew") and "/opt/homebrew" or "/usr/local"
-if not hs.ipc.cliStatus(prefix) then hs.ipc.cliInstall(prefix) end
+if not hs.fs.attributes(prefix .. "/bin/hs") then hs.ipc.cliInstall(prefix) end
+
+-- Load the extensions windows.lua uses now. Loaded lazily on first use of
+-- hs.<name> (require alone doesn't count), each prints "-- Loading extension:
+-- ..." into the reply of whatever `hs -c` call touched it first.
+local _ = { hs.application, hs.window, hs.screen }
 
 hs.autoLaunch(true)
 -- Window moves need Accessibility; ask for it (opens the macOS prompt) if missing.
