@@ -45,6 +45,14 @@ done
 local mode=laptop
 (( ${${=screens[wide+1]}[3]} >= ${DEV_DESK_MIN_WIDTH:-2000} )) && mode=desk
 
+# hs_run LUA: run LUA in Hammerspoon, printing its reply without the
+# "-- Loading extension: ..." lines Hammerspoon may put before it.
+hs_run() {
+  local out; out=$($hs -c $1 2>&1); local rc=$?
+  print -r -- ${(F)${(f)out}:#-- Loading extension:*}
+  return rc
+}
+
 # A zsh string as a Lua string literal.
 _lua() { local q="'" b='\'; local v=${1//$b/$b$b}; print -rn -- "$q${v//$q/$b$q}$q" }
 
@@ -70,7 +78,7 @@ place() {
   need_hs || return 0
   for n in {1..50}; do
     (( n == 50 )) && title=
-    out=$($hs -c "return windows.place($(_lua $app), $(_lua $slot), $(_lua $where), $(_lua $title))" 2>&1)
+    out=$(hs_run "return windows.place($(_lua $app), $(_lua $slot), $(_lua $where), $(_lua $title))")
     [[ $out == ok ]] && return 0
     [[ $out == "no app" || $out == "no window" ]] || break
     sleep 0.1
@@ -89,7 +97,7 @@ esac
 # Every VS Code window, in place and in the order they were in; then Rex on top.
 if need_hs; then
   local out
-  out=$($hs -c "return windows.placeAll('Code', $(_lua $(slot Code)), $(_lua $(where)))" 2>&1)
+  out=$(hs_run "return windows.placeAll('Code', $(_lua $(slot Code)), $(_lua $(where)))")
   [[ $out == ok || $out == "no app" ]] || print -u2 "dev-layout: couldn't place VS Code: ${out//$'\n'/ }"
 fi
 
