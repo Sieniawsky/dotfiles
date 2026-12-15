@@ -4,9 +4,8 @@
 #   dev-layout                 arrange everything for the detected setup
 #   dev-layout desk|laptop     ...for that setup, whatever is plugged in
 #   dev-layout --mode          print the detected setup
-#   dev-layout --screens       print the screens (used by dev-follow)
 #   dev-layout --place APP [DIR]  arrange APP's window only (Rex, or Code's
-#                              window for DIR; used by dev)
+#                              window for DIR; used by dev and dev-code)
 #
 # Setups:
 #   desk    a wide monitor is connected: VS Code takes the left third, Rex the
@@ -14,20 +13,15 @@
 #   laptop  no wide monitor: Rex fills the screen, VS Code fills it behind Rex.
 # A monitor counts as wide from DEV_DESK_MIN_WIDTH points (default 2000).
 #
-# "Everything" is the Rex window plus the VS Code window of each open Rex
-# session that `dev --code` set up. dev-follow runs this on its own whenever a
-# display is connected or disconnected.
+# "Everything" is the Rex window plus every open VS Code window. Nothing runs
+# this on its own: run it after plugging in or unplugging a monitor.
 #
 # Windows are moved by Hammerspoon (~/.hammerspoon/windows.lua) through its
 # `hs` command, which picks each window by app and folder name. Screens are read
-# here with AppKit so dev-follow can watch them without Hammerspoon.
+# here with AppKit.
 emulate -L zsh
 
-local rex=${commands[rex]:-"/Applications/Rex.app/Contents/Helpers/Rex Server.rex/Contents/MacOS/rex"}
-local code=${commands[code]:-/opt/homebrew/bin/code}
-local jq=${commands[jq]:-/usr/bin/jq}
 local hs=${commands[hs]:-/opt/homebrew/bin/hs}; [[ -x $hs ]] || hs=/usr/local/bin/hs
-local state=${XDG_STATE_HOME:-$HOME/.local/state}/dev
 
 # screens: one line per screen, "x y width height", top-left origin.
 _screens() {
@@ -54,18 +48,26 @@ local mode=laptop
 # A zsh string as a Lua string literal.
 _lua() { local q="'" b='\'; local v=${1//$b/$b$b}; print -rn -- "$q${v//$q/$b$q}$q" }
 
-# place APP [DIR]: put APP's window in its slot (on the widest screen at the
-# desk). For Code, DIR picks the window whose title names that folder; if none
-# shows up within 5 seconds, Code's front window is used instead.
-place() {
-  local app=$1 title=${2:t} slot where= out n
-  case $mode:$app in
-    desk:Code) slot=${DEV_CODE_SLOT:-first-third} ;;
-    desk:Rex)  slot=${DEV_REX_SLOT:-last-two-thirds} ;;
-    laptop:*)  slot=maximize ;;
+# The slot APP goes in for this setup, and the screen ("widest" at the desk).
+where() { [[ $mode == desk ]] && print widest; }
+slot() {
+  case $mode:$1 in
+    desk:Code) print ${DEV_CODE_SLOT:-first-third} ;;
+    desk:Rex)  print ${DEV_REX_SLOT:-last-two-thirds} ;;
+    laptop:*)  print maximize ;;
   esac
-  [[ $mode == desk ]] && where=widest
-  [[ -x $hs ]] || { print -u2 "dev-layout: the hs command is missing; open Hammerspoon once"; return 0; }
+}
+need_hs() {
+  [[ -x $hs ]] && return
+  print -u2 "dev-layout: the hs command is missing; open Hammerspoon once"; return 1
+}
+
+# place APP [DIR]: put APP's window in its slot. For Code, DIR picks the window
+# whose title names that folder; if none shows up within 5 seconds, Code's
+# front window is used instead.
+place() {
+  local app=$1 title=${2:t} slot=$(slot $1) where=$(where) out n
+  need_hs || return 0
   for n in {1..50}; do
     (( n == 50 )) && title=
     out=$($hs -c "return windows.place($(_lua $app), $(_lua $slot), $(_lua $where), $(_lua $title))" 2>&1)
@@ -78,29 +80,18 @@ place() {
 
 case $1 in
   --mode)  print $mode; exit ;;
-  --screens) print -l $screens; exit ;;
   --place) place $2 $3; exit ;;
   desk|laptop) mode=$1 ;;
   "") ;;
   *) print -u2 "usage: dev-layout [desk|laptop] | --mode | --place Rex|Code [dir]"; exit 1 ;;
 esac
 
-# VS Code: one window per open session that VS Code follows. The session Rex
-# showed last goes last, so its window ends up on top.
-local -a live dirs
-live=(${(f)"$($rex --autostart=false ls --json 2>/dev/null | $jq -r '.sessions[].session_id')"})
-local current=$(cat $state/current 2>/dev/null) f id dir
-for f in $state/sessions/*(N); do
-  id=session:${f:t}
-  (( ${live[(Ie)$id]} )) || { rm -f $f; continue; }   # session is gone
-  [[ $(sed -n 2p $f) == 1 ]] || continue
-  dir=$(sed -n 1p $f); [[ -d $dir ]] || continue
-  [[ $id == $current ]] && dirs+=($dir) || dirs=($dir $dirs)
-done
-for dir in $dirs; do
-  $code $dir </dev/null
-  place Code $dir
-done
+# Every VS Code window, in place and in the order they were in; then Rex on top.
+if need_hs; then
+  local out
+  out=$($hs -c "return windows.placeAll('Code', $(_lua $(slot Code)), $(_lua $(where)))" 2>&1)
+  [[ $out == ok || $out == "no app" ]] || print -u2 "dev-layout: couldn't place VS Code: ${out//$'\n'/ }"
+fi
 
 open -a Rex
 place Rex

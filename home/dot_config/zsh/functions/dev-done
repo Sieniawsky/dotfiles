@@ -40,6 +40,5 @@ git -C $repo worktree remove $dir
 rmdir ${dir:h} 2>/dev/null || true   # drop <repo>.worktrees once empty
 print "dev-done: removed worktree $dir (branch $branch kept)"
 if [[ -n $session ]]; then
-  rm -f ${XDG_STATE_HOME:-$HOME/.local/state}/dev/sessions/${session#session:}
   $rex kill $session && print "dev-done: closed Rex session"
 fi

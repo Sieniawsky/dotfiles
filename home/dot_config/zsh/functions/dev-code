@@ -1,0 +1,37 @@
+# dev-code [project|dir] [branch] — open VS Code on a project, or bring its
+# window forward if it's already open, and place it by the desk/laptop rules
+# (see dev-layout).
+#
+#   dev-code                 the current git repo (or directory)
+#   dev-code web             a project registered with `proj`
+#   dev-code ~/some/folder   any folder
+#   dev-code web my-feature  the project's worktree for branch my-feature
+#                            (make it with `dev web my-feature` first)
+#
+# `dev-auto off` leaves the window where VS Code puts it.
+emulate -L zsh
+
+local name=$1 branch=$2 dir
+if [[ -z $name || $name == . ]]; then
+  dir=$(git rev-parse --show-toplevel 2>/dev/null) || dir=$PWD
+elif [[ -n ${proj_dirs[$name]} ]]; then
+  dir=${proj_dirs[$name]}
+elif [[ -d $name ]]; then
+  dir=${name:A}
+else
+  print -u2 "dev-code: unknown project '$name' (known: ${(j:, :)${(ok)proj_dirs}})"
+  return 1
+fi
+[[ -d $dir ]] || { print -u2 "dev-code: $dir doesn't exist"; return 1; }
+
+if [[ -n $branch ]]; then
+  local wt
+  wt=$(git -C $dir worktree list --porcelain 2>/dev/null |
+    awk -v b="refs/heads/$branch" '/^worktree /{w=substr($0,10)} $0=="branch " b {print w; exit}')
+  [[ -n $wt ]] || { print -u2 "dev-code: no worktree for branch $branch (dev ${name:-.} $branch makes one)"; return 1; }
+  dir=$wt
+fi
+
+# code focuses the window already open on dir, or opens a new one.
+command code $dir || return
+[[ -e ${XDG_STATE_HOME:-$HOME/.local/state}/dev/disabled-layout ]] || dev-layout --place Code $dir

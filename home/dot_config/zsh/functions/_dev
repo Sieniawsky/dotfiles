@@ -1,10 +1,10 @@
-#compdef dev dev-done
-# Completion for `dev` and `dev-done`: project names, then branches of that project.
+#compdef dev dev-done dev-code
+# Completion for `dev`, `dev-done` and `dev-code`: project names, then branches of that project.
 local -a projects
 projects=(${(k)proj_dirs})
-_arguments \
-  '--code[open VS Code and have it follow this session]' \
-  '--no-code[stop VS Code following this session]' \
+local -a opts
+[[ $service == dev ]] && opts=('--code[also open VS Code on it]')
+_arguments $opts \
   '1:project:compadd -a projects' \
   '2:branch:->branch'
 if [[ $state == branch && -n ${proj_dirs[$words[CURRENT-1]]} ]]; then

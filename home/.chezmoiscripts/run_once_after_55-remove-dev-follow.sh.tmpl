@@ -1,0 +1,15 @@
+{{ if eq .chezmoi.os "darwin" -}}
+#!/bin/bash
+# dev-follow (VS Code following Rex, re-layout on display changes) is gone;
+# dev-code and dev-layout replace it. Stop and remove the LaunchAgent and the
+# state it left behind on machines that had it.
+set -euo pipefail
+
+label=com.sieniawsky.dev-follow
+launchctl bootout "gui/$(id -u)/$label" 2>/dev/null || true
+rm -f "$HOME/Library/LaunchAgents/$label.plist" "$HOME/.local/bin/dev-follow"
+state="${XDG_STATE_HOME:-$HOME/.local/state}/dev"
+rm -rf "$state/sessions"
+rm -f "$state/current" "$state/disabled-follow"
+echo "==> Removed dev-follow"
+{{ end -}}

@@ -1,4 +1,4 @@
-# dev [--code|--no-code] [project|dir] [branch] — open a Rex workspace for a
+# dev [--code] [project|dir] [branch] — open a Rex workspace for a
 # project: a "Claude" tab (Claude Code | terminal), a "Git" tab (lazygit) and a
 # "Files" tab (yazi).
 #
@@ -6,9 +6,7 @@
 #   dev web              a project registered with `proj` (aliases.zsh, work/*.zsh)
 #   dev web my-feature   a git worktree for branch my-feature, created if needed,
 #                        at ~/trajekt/TrajektWeb.worktrees/my-feature
-#   dev --code web       also open VS Code, and from then on have VS Code follow
-#                        whenever Rex switches to this session (see dev-follow)
-#   dev --no-code web    stop VS Code following this session
+#   dev --code web       also open VS Code on it (same as running dev-code after)
 #
 # Rex is the source of truth: running dev again for the same project/branch
 # switches to its session instead of making a new one. Remove a worktree with
@@ -18,17 +16,16 @@
 # third and Rex the right two thirds; on the laptop alone Rex fills the screen
 # with VS Code behind it. In the Claude tab the terminal is on the left and
 # Claude on the right; DEV_CLAUDE_RATIO (default 65) is Claude's share.
-# `dev-auto layout off` stops dev (and display changes) moving windows.
+# `dev-auto off` stops dev and dev-code moving windows.
 emulate -L zsh
 setopt err_return pipe_fail
 
-local code_flag=   # empty = leave as it was, 1 = follow, 0 = don't follow
+local with_code=0
 while [[ $1 == --* ]]; do
   case $1 in
-    --code)    code_flag=1 ;;
-    --no-code) code_flag=0 ;;
+    --code) with_code=1 ;;
     --help)
-      print "usage: dev [--code|--no-code] [project|dir] [branch]"
+      print "usage: dev [--code] [project|dir] [branch]"
       print "projects: ${(j:, :)${(ok)proj_dirs}}"
       return 0 ;;
     *) print -u2 "dev: unknown option $1"; return 1 ;;
@@ -39,8 +36,7 @@ done
 local name=$1 branch=$2 dir label
 local rex=${commands[rex]:-"/Applications/Rex.app/Contents/Helpers/Rex Server.rex/Contents/MacOS/rex"}
 [[ -x $rex ]] || { print -u2 "dev: Rex CLI not found; install Rex first"; return 1; }
-local state=${XDG_STATE_HOME:-$HOME/.local/state}/dev/sessions
-local auto_layout=1; [[ -e ${state:h}/disabled-layout ]] && auto_layout=0
+local auto_layout=1; [[ -e ${XDG_STATE_HOME:-$HOME/.local/state}/dev/disabled-layout ]] && auto_layout=0
 
 # 1. Resolve the project directory.
 if [[ -z $name || $name == . ]]; then
@@ -118,19 +114,8 @@ _dev_tab() {
 [[ -d $dir/.git || -f $dir/.git ]] && _dev_tab Git lazygit
 _dev_tab Files yazi
 
-# 5. Remember the session for dev-follow: its folder, and whether VS Code follows.
-mkdir -p $state
-local sfile=$state/${session#session:} follow=0
-[[ -r $sfile ]] && follow=$(sed -n 2p $sfile)
-[[ -n $code_flag ]] && follow=$code_flag
-print -l -- $dir ${follow:-0} >| $sfile
-print -- $session >| ${state:h}/current   # for dev-layout: whose VS Code goes on top
-
-# 6. VS Code first (when following), then Rex, so Rex ends up in front.
-if (( follow )); then
-  command code $dir
-  (( auto_layout )) && dev-layout --place Code $dir
-fi
+# 5. VS Code first (with --code), then Rex, so Rex ends up in front.
+(( with_code )) && dev-code $dir
 # Retried for a few seconds: just after Rex launches, or right after a new
 # session is made, the app can refuse session.select until it has caught up.
 local client err= try
@@ -152,4 +137,4 @@ if [[ -n $err ]]; then
 fi
 open -a Rex
 (( auto_layout )) && dev-layout --place Rex
-print "dev: $label → $dir$( (( follow )) && print "  (VS Code follows)")"
+print "dev: $label → $dir"
