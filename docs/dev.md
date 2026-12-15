@@ -1,31 +1,32 @@
 # dev: Rex + Claude Code workspaces
 
 One command opens a project for working with Claude Code. Rex holds the work,
-VS Code is optional and follows along, and the windows arrange themselves for
-the laptop or the desk monitor.
+VS Code comes in when you ask for it, and windows are arranged for the laptop
+or the desk monitor.
 
 ```bash
 dev web                  # open TrajektWeb
 dev web my-feature       # ...in a git worktree for branch my-feature
-dev --code web           # ...with VS Code alongside, following Rex
+dev --code web           # ...with VS Code alongside
+dev-code web             # open or bring forward VS Code on TrajektWeb
 ```
 
 **Rex is the source of truth.** Switch projects by clicking a session in Rex's
-sidebar, or by running `dev <project>` again. VS Code follows Rex, never the
-other way round.
+sidebar, or by running `dev <project>` again. VS Code doesn't move on its own:
+run `dev-code <project>` when you want it.
 
 ## Commands
 
 | Command | What it does |
 |---|---|
-| `dev [--code\|--no-code] [project\|dir] [branch]` | Open (or switch to) a project's Rex session |
+| `dev [--code] [project\|dir] [branch]` | Open (or switch to) a project's Rex session |
+| `dev-code [project\|dir] [branch]` | Open VS Code on a project, or bring its window forward, and place it |
 | `dev-done [project\|dir branch]` | Finish with a worktree: close its session, remove the worktree |
-| `dev-auto [follow\|layout\|all] [on\|off]` | Switch automatic VS Code following and window layout on or off |
 | `dev-layout [desk\|laptop]` | Arrange Rex and VS Code for your setup now |
+| `dev-auto [on\|off]` | Switch off placing windows when `dev`/`dev-code` open them |
 | `proj NAME DIR` | Register a project: a `NAME` cd alias and a `dev` target |
-| `dev-follow` | Background service: VS Code follows Rex, layout follows displays |
 
-All of them tab-complete project names, and `dev`/`dev-done` complete branches.
+All of them tab-complete project names, and `dev`/`dev-code`/`dev-done` complete branches.
 
 ## dev
 
@@ -34,8 +35,7 @@ dev                      # the current directory
 dev web                  # a registered project (see proj)
 dev ~/some/folder        # any folder
 dev web my-feature       # worktree for branch my-feature
-dev --code web           # also open VS Code, and keep it following this session
-dev --no-code web        # stop VS Code following this session
+dev --code web           # also open VS Code on it (the same as dev-code after)
 dev --help               # usage and the list of projects
 ```
 
@@ -57,7 +57,7 @@ restart the viewers. Sessions missing a tab get it the next time you run `dev`
 on them (an old Review tab is left alone; close it yourself). Folders that
 aren't git repos get no Git tab.
 
-`--code` is remembered per session. VS Code isn't opened by default.
+VS Code isn't opened unless you pass `--code` or run `dev-code`.
 
 ### Worktrees
 
@@ -83,6 +83,20 @@ Which branch you get:
 You can pass a worktree as the project too: `dev .` inside a worktree, or a
 new branch from inside one. New worktrees always hang off the main checkout.
 
+## dev-code
+
+```bash
+dev-code                 # the current git repo (or folder)
+dev-code web             # a registered project
+dev-code ~/some/folder   # any folder
+dev-code web my-feature  # the worktree for branch my-feature (dev makes it)
+```
+
+If VS Code already has a window on that folder it comes forward; otherwise one
+opens. Either way it's placed by the [window layout](#window-layout) rules for
+the screens connected now: the left third at the desk, full screen on the
+laptop. Other VS Code windows aren't touched.
+
 ## dev-done
 
 ```bash
@@ -103,8 +117,9 @@ the main checkout.
 | **desk** | a screen at least 2000 points wide is connected | VS Code in the left third, Rex in the right two thirds, both on the widest screen |
 | **laptop** | no wide screen | Rex fills the screen, VS Code fills it behind Rex |
 
-Layout is applied when `dev` opens a project, and when a display is plugged
-in or unplugged (after a 2-second pause for macOS to settle). Hammerspoon does
+Layout is applied to the window `dev` or `dev-code` brings up. Nothing
+watches the displays: after plugging in or unplugging a monitor, run
+`dev-layout`. Hammerspoon does
 the moving ([windows.lua](../home/dot_hammerspoon/windows.lua)). It picks each
 window by app, and VS Code's by the folder name in its title, so it doesn't
 matter which window is in front. Placing a window that's already in place
@@ -117,9 +132,8 @@ dev-layout desk
 dev-layout --mode        # print the detected setup
 ```
 
-`dev-layout` arranges the Rex window and the VS Code window of every open
-session that has `--code`. The session Rex showed last goes on top. Other VS
-Code windows are left alone.
+`dev-layout` arranges the Rex window and every open VS Code window, keeping
+their order, with Rex on top.
 
 ## Window shortcuts
 
@@ -138,33 +152,16 @@ Pressing a key again leaves the window where it is. Change or add keys in
 [init.lua](../home/dot_hammerspoon/init.lua); Hammerspoon reloads after
 `chezmoi apply`.
 
-## VS Code following
-
-When Rex switches to a session that has `--code`, `dev-follow` brings that
-project's VS Code window forward (opening it if needed) and hands focus straight
-back to Rex. Sessions without `--code` don't move VS Code. You'll see a short
-focus flicker when it happens.
-
-It only acts when Rex is the app in front, so it won't steal focus while you're
-in another app.
-
-## dev-auto: switching the automatic parts off
+## dev-auto: switching layout off
 
 ```bash
-dev-auto                 # show status
-dev-auto off             # both off (dev-auto on: both on)
-dev-auto follow off      # VS Code stops following; no focus jumps
-dev-auto layout off      # windows stay where you put them
-dev-auto layout          # flip one
+dev-auto                 # show whether it's on
+dev-auto off             # dev and dev-code leave windows where the apps put them
+dev-auto on
 ```
 
-| Switch | Covers | Off means |
-|---|---|---|
-| `follow` | VS Code following Rex's session | switching sessions in Rex never touches VS Code |
-| `layout` | rearranging on display changes, and when `dev` opens a project | windows stay put; `dev-layout` by hand still works |
-
-Takes effect immediately and survives restarts. Turning `layout` off and
-running `dev-layout` when you want it is a good way to arrange by hand but
+Survives restarts. `dev-layout` by hand works either way, so turning it off
+and running `dev-layout` when you want it is a good way to arrange by hand but
 still snap back.
 
 ## proj: registering projects
@@ -207,7 +204,7 @@ Branches, Commits, Stash) and the diff is on the right.
 | `~` or `F1` | help |
 | `q` | quit |
 
-For deeper reading, `dev --code` brings in VS Code.
+For deeper reading, `dev-code` brings in VS Code.
 
 ## Settings
 
@@ -222,17 +219,13 @@ is a separate script:
 | `DEV_CODE_SLOT` | `first-third` | VS Code's place in desk setup (a slot from `windows.lua`, such as `center-two-thirds`) |
 | `DEV_REX_SLOT` | `last-two-thirds` | Rex's place in desk setup (a slot from `windows.lua`) |
 
-`dev-follow` runs from launchd, so it doesn't read `local.zsh`. Automatic
-re-layouts on display changes use the defaults for `DEV_DESK_MIN_WIDTH` and the
-slots.
-
 ## One-time setup
 
 - **Rex Remote Control.** Turn on Rex → Settings → General → Remote Control.
   Without it `dev` creates the session but can't switch Rex to it; you click it
-  in the sidebar. Following and layout work either way.
-- **`chezmoi apply`.** Installs the commands, lazygit and yazi, and the
-  `com.sieniawsky.dev-follow` LaunchAgent that runs `dev-follow` at login.
+  in the sidebar. Layout and `dev-code` work either way.
+- **`chezmoi apply`.** Installs the commands, lazygit and yazi. On a Mac that
+  had the old `dev-follow` background service, it also stops and removes it.
 - **Hammerspoon** must be running, with Accessibility access (System Settings →
   Privacy & Security → Accessibility). It's in the Brewfile, starts at login,
   and installs the `hs` command that `dev-layout` uses the first time it runs.
@@ -241,33 +234,21 @@ slots.
 
 | Piece | File |
 |---|---|
-| `dev`, `dev-done`, `dev-auto` | [home/dot_config/zsh/functions/](../home/dot_config/zsh/functions/) (zsh functions, loaded on first use) |
+| `dev`, `dev-code`, `dev-done`, `dev-auto` | [home/dot_config/zsh/functions/](../home/dot_config/zsh/functions/) (zsh functions, loaded on first use) |
 | completion | `functions/_dev`, `functions/_dev-auto` |
-| `dev-layout`, `dev-follow` | [home/dot_local/bin/](../home/dot_local/bin/) (scripts, so launchd can run them) |
-| LaunchAgent setup | [run_onchange_after_55-dev-follow.sh.tmpl](../home/.chezmoiscripts/run_onchange_after_55-dev-follow.sh.tmpl) |
-| state | `~/.local/state/dev/`: `sessions/<id>` (folder, follow on/off), `current` (last session shown), `disabled-follow` / `disabled-layout` |
-| log | `~/Library/Logs/dev-follow.log` |
+| `dev-layout` | [home/dot_local/bin/](../home/dot_local/bin/) |
+| state | `~/.local/state/dev/disabled-layout` (present when `dev-auto off`) |
 
-**How VS Code knows Rex switched.** Rex has no "session switched" event. But
-whenever the Rex app shows a session it re-sizes that session's panes, and those
-`size_changed` events name the app as their owner. `dev-follow` watches
-`rex events` for them; a change in which session they come from is a switch.
-This is undocumented Rex behaviour, so a Rex update could change it. If
-following stops working, check the log, or run `dev-follow -v` in a terminal
-to watch.
-
-**How layout knows the setup.** `dev-layout` reads the screens and window
-positions with CoreGraphics (via `osascript`), and `dev-follow` checks the
-screen list every 3 seconds.
+**How layout knows the setup.** `dev-layout` reads the screens with AppKit (via
+`osascript`) each time it runs.
 
 ## Troubleshooting
 
 | Problem | Try |
 |---|---|
 | `dev` says it couldn't switch Rex | it retries for 5s and prints Rex's reason; check Remote Control is on (see one-time setup), or click the session |
-| VS Code stopped following | `dev-auto` (is follow on?); is the session `--code`? `launchctl list \| grep dev-follow`; the log |
-| Windows didn't rearrange after plugging in | `dev-auto` (is layout on?); run `dev-layout`; check Hammerspoon is running and has Accessibility access |
+| Windows are wrong after plugging in or unplugging | run `dev-layout` (nothing does it on its own) |
+| `dev`/`dev-code` didn't place a window | `dev-auto` (is layout on?); check Hammerspoon is running and has Accessibility access |
 | `dev-layout` says the hs command is missing | open Hammerspoon once; it installs `hs` next to Homebrew's commands |
 | A window landed on the laptop screen at the desk | run `dev-layout` |
-| Restart the background service | `launchctl kickstart -k gui/$(id -u)/com.sieniawsky.dev-follow` |
 | `rex: command not found` | the commands find Rex inside the app; to use `rex` yourself, install its CLI from Rex |

@@ -1,2 +1,2 @@
 #compdef dev-auto
-_arguments '1:what:(follow layout all on off)' '2:state:(on off)'
+_arguments '1:state:(on off)'

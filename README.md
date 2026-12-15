@@ -69,7 +69,7 @@ home/                                 everything chezmoi places in ~ (dot_ = "."
 vscode/                               VS Code settings.json, keybindings.json, snippets/ (symlinked into place)
 claude/CLAUDE.md                      your global CLAUDE.md (symlinked into place)
 scripts/capture-from-this-mac.sh      one-time: pull config off your current Mac
-docs/dev.md                           reference for dev, dev-done, dev-auto, dev-layout
+docs/dev.md                           reference for dev, dev-code, dev-done, dev-auto, dev-layout
 ```
 
 **Zsh functions or scripts?** Put helpers you type in `home/dot_config/zsh/functions/<name>`

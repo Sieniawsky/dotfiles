@@ -72,4 +72,21 @@ function M.place(appName, slot, where, title)
   return M.move(win, slot, where == "widest" and M.widest() or nil)
 end
 
+-- placeAll(app, slot, where): every standard window of app, as place does.
+function M.placeAll(appName, slot, where)
+  if not hs.accessibilityState() then
+    return "Hammerspoon has no Accessibility permission (System Settings > Privacy & Security > Accessibility)"
+  end
+  local app = hs.application.get(apps[appName] or appName)
+  if not app then return "no app" end
+  local screen = where == "widest" and M.widest() or nil
+  for _, w in ipairs(app:allWindows()) do
+    if w:isStandard() then
+      local r = M.move(w, slot, screen)
+      if r ~= "ok" then return r end
+    end
+  end
+  return "ok"
+end
+
 return M
